@@ -1160,6 +1160,7 @@ Always on:
 - Shopify images (`cdn.shopify.com` or a shop's `/cdn/shop/`) are asked 2048 px wide instead of the thumbnail the page showed (`width=165`, `height`, `crop`, legacy `_165x220` suffixes). Not the original upload, which can weigh several megabytes for the AI provider. The candidate size is then left empty, so the quality check measures the downloaded file.
 - A supplier SKU that is only the model code plus a color word (`763435008IW2885 Camel`) is not searched: no page writes it, and its queries bring back other products of the brand in that color. A numeric color code (`26SSH01164 002`) is kept.
 - The description step runs the product name with and without the color and merges the results: the ERP color name is often not the shop's one.
+- A description that a provider generated for the image (Tavily's `image_description`) may confirm the color, never contradict it: it names the colors of the whole scene (`pink woven label`, `white background`). A different color in the shop's own title, snippet or URLs, and an AI color mismatch, still reject the candidate.
 
 ## Trusted Sources
 

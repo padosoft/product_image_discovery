@@ -433,3 +433,33 @@ Changes:
 - `vendor/bin/phpunit --testsuite Unit,Feature,E2E`: 159 tests, 4 skipped (live tests).
 - `composer validate --strict --no-check-publish --no-check-lock`: `composer.json` valid (the local, untracked `composer.lock` is out of date).
 
+### A generated image description no longer contradicts the color, for v1.4.2 (branch `m-ad-fix-generated-description-color`)
+
+Gescat request 207336 (PID request 23, Acne Studios `CA0210`, color "Oatmeal Melange"): Tavily found the three right acnestudios.com images and they were rejected as `WRONG_COLOR` at 18, with the AI confirming the color.
+
+- Cause: the color-name check read the colors of Tavily's generated image description ("pink woven label", "white background", "black bomber jacket") as the product color. "Oatmeal Melange" is not in the color dictionary, so any dictionary color in that text was a `color_name_mismatch` (-45 and a forced rejection).
+- Reproduced on the stored candidates: 18, 18, 18, 53, 0, as in production. Without the generated description alone the three images score 63.
+
+Changes:
+
+- `CandidateImageData::generatedDescription()` and `textCorpus(bool $withGeneratedText = true)`: the corpus can leave out the provider's generated description (`evidence.search_result.metadata.image_description`, or `quality_analysis.image_description`), also where the provider repeated it as title or snippet. The comparison ignores whitespace differences. The default corpus is unchanged.
+- `ScoreCandidateImageAction`: the color-name match reads the whole corpus as before; the adjacent and mismatch branches read the non-generated text only. A generated description may confirm a color, never contradict it.
+- Request 23 after the change: the three acnestudios.com images are accepted at 63, levelshoes stays at 53, stoy is rejected for its low score (9) and no longer as a wrong color. The request ends in `manual_review` with the right images first; nothing is auto-published.
+- Not changed: weights, thresholds, the color dictionary, statuses, auto-publish gates, the AI prompt. No score of the replayed requests goes down.
+
+Known limits, each a separate decision:
+
+- When a generated description is the only text naming another color, the text no longer rejects: the AI verdict on the image is the remaining check. With the AI off, that case is not stopped.
+- A color name outside the dictionary plus a dictionary color word in the shop's own text ("white", "black logo") is still a forced `color_name_mismatch`, even when the AI confirms the color.
+- A code that only the generated description repeats still counts as an identifier match. Request 30 (POSSE `PS1447-DCI`, "Dusty Citron"): two revolveassets images go from 18 (`WRONG_COLOR`) to 63 on a model code found only in Tavily's description.
+- The three request 23 images are tied to the page of another product (`CA0405`): that pairing comes from the Tavily provider in `laravel-ai-search-providers`.
+
+Tests:
+
+- `GeneratedDescriptionColorTest` (feature, Eloquent store): search, extract and verify on the five real Tavily results of request 23. It fails on v1.4.1 with `wrong_color`.
+- `GeneratedDescriptionColorScoringTest` (unit): scene colors, another color named only by the generated description, a description repeated as title, and the corpus with and without generated text (these fail on v1.4.1); another color in the shop title or in the page URL, an AI color mismatch, and a color confirmed only by the generated description at 78 (these pass on v1.4.1 too: they guard what must not change).
+
+### Verified Gates
+
+- `vendor/bin/phpunit --testsuite Unit,Feature,E2E`: 170 tests, 4 skipped (live tests).
+- `composer validate --strict --no-check-publish --no-check-lock`: `composer.json` valid (the local, untracked `composer.lock` is out of date).

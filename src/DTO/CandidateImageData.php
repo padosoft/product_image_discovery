@@ -80,17 +80,46 @@ final readonly class CandidateImageData implements JsonSerializable
         );
     }
 
-    public function textCorpus(): string
+    /**
+     * Without $withGeneratedText the corpus leaves out the description a provider generated for
+     * the image (Tavily's image_description, which Tavily also uses as title and snippet when it
+     * has no page for the image): it describes the whole scene (background, labels, other clothes)
+     * and repeats the query, so it says nothing reliable about what the shop wrote.
+     */
+    public function textCorpus(bool $withGeneratedText = true): string
     {
+        $generated = $withGeneratedText ? null : $this->generatedDescription();
+        // Title and snippet were stored with their whitespace collapsed, the provider metadata was not.
+        $own = static fn (?string $text): ?string => $generated !== null && TextNormalizer::nullableString($text) === $generated ? null : $text;
+        $evidence = $this->evidence;
+
+        if ($generated !== null && is_array($evidence['search_result'] ?? null)) {
+            foreach (['title', 'snippet'] as $field) {
+                $value = $evidence['search_result'][$field] ?? null;
+                $evidence['search_result'][$field] = is_string($value) ? $own($value) : $value;
+            }
+
+            unset($evidence['search_result']['metadata']['image_description']);
+        }
+
         return TextNormalizer::decodeUrls(implode(' ', array_filter([
-            $this->title,
-            $this->description,
-            $this->altText,
+            $own($this->title),
+            $own($this->description),
+            $own($this->altText),
             $this->sourcePageUrl,
             $this->imageUrl,
             TextNormalizer::flattenStrings($this->structuredData),
-            TextNormalizer::flattenStrings($this->evidence),
+            TextNormalizer::flattenStrings($evidence),
         ])));
+    }
+
+    public function generatedDescription(): ?string
+    {
+        $description = $this->evidence['search_result']['metadata']['image_description']
+            ?? $this->qualityAnalysis['image_description']
+            ?? null;
+
+        return is_string($description) ? TextNormalizer::nullableString($description) : null;
     }
 
     public function hasUsableImageUrl(): bool

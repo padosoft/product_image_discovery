@@ -234,15 +234,18 @@ final class ScoreCandidateImageAction
 
         if ($expectedColor !== null) {
             $mentionedColors = TextNormalizer::mentionedColors($corpus, $tolerateAdjacentColors);
+            // A generated image description names the colors of the whole scene ("pink label",
+            // "white background"): it may confirm the color as before, never contradict it.
+            $ownColors = TextNormalizer::mentionedColors($candidate->textCorpus(withGeneratedText: false), $tolerateAdjacentColors);
 
             if (in_array($expectedColor, $mentionedColors, true)) {
                 $score += 15;
                 $matches[] = 'color_name';
                 $flags['color_matched'] = true;
-            } elseif ($tolerateAdjacentColors && TextNormalizer::colorsAreAdjacent($expectedColor, $mentionedColors)) {
+            } elseif ($tolerateAdjacentColors && TextNormalizer::colorsAreAdjacent($expectedColor, $ownColors)) {
                 // Neither a match nor a mismatch: no points, no penalty.
                 $matches[] = 'color_name_adjacent';
-            } elseif ($mentionedColors !== []) {
+            } elseif ($ownColors !== []) {
                 $mismatches[] = 'color_name_mismatch';
                 $flags['color_mismatch'] = true;
             }

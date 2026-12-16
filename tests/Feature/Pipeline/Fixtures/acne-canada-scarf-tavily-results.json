@@ -1,0 +1,59 @@
+{
+    "\"CA0210\"": [
+        {
+            "title": "Alpaca wool logo scarf - Oatmeal melange - Acne Studios",
+            "page_url": "https://www.acnestudios.com/us/en/alpaca-wool-logo-scarf-oatmeal-melange/CA0405-633.html",
+            "image_url": "https://www.acnestudios.com/dw/image/v2/AAXV_PRD/on/demandware.static/-/Sites-acne-product-catalog/default/dw40e6256c/images/CA/CA0210-/2000x/CA0210-633_D.jpg?sw=1120&sh=1680",
+            "source_domain": "acnestudios.com",
+            "snippet": "A soft, oatmeal melange Acne Studios scarf with a pink woven label and delicate fringe lies gently draped against a white background.",
+            "provider_metadata": {
+                "provider": "tavily",
+                "image_description": "A soft, oatmeal melange Acne Studios scarf with a pink woven label and delicate fringe lies gently draped against a white background."
+            }
+        },
+        {
+            "title": "Alpaca wool logo scarf - Oatmeal melange - Acne Studios",
+            "page_url": "https://www.acnestudios.com/us/en/alpaca-wool-logo-scarf-oatmeal-melange/CA0405-633.html",
+            "image_url": "https://www.acnestudios.com/dw/image/v2/AAXV_PRD/on/demandware.static/-/Sites-acne-product-catalog/default/dw40e6256c/images/CA/CA0210-/2000x/CA0210-633_B.jpg?sw=1120&sh=1680",
+            "source_domain": "acnestudios.com",
+            "snippet": "A model wears the Acne Studios CA0210 Oatmeal Melange scarf, draped loosely around his neck over a black bomber jacket, paired with wide-leg acid-wash jeans and white sneakers.",
+            "provider_metadata": {
+                "provider": "tavily",
+                "image_description": "A model wears the Acne Studios CA0210 Oatmeal Melange scarf, draped loosely around his neck over a black bomber jacket, paired with wide-leg acid-wash jeans and white sneakers."
+            }
+        },
+        {
+            "title": "Alpaca wool logo scarf - Oatmeal melange - Acne Studios",
+            "page_url": "https://www.acnestudios.com/us/en/alpaca-wool-logo-scarf-oatmeal-melange/CA0405-633.html",
+            "image_url": "https://www.acnestudios.com/dw/image/v2/AAXV_PRD/on/demandware.static/-/Sites-acne-product-catalog/default/dw40e6256c/images/CA/CA0210-/2000x/CA0210-633_A.jpg?sw=1120&sh=1680",
+            "source_domain": "acnestudios.com",
+            "snippet": "A long, rectangular Acne Studios CA0210 scarf in oatmeal melange rests flat, displaying its soft, heathered texture and a small pink woven label with the brand name near one end, which is finished with a neat fringe.",
+            "provider_metadata": {
+                "provider": "tavily",
+                "image_description": "A long, rectangular Acne Studios CA0210 scarf in oatmeal melange rests flat, displaying its soft, heathered texture and a small pink woven label with the brand name near one end, which is finished with a neat fringe."
+            }
+        },
+        {
+            "title": "Tavily image result",
+            "page_url": "https://assets.levelshoes.com/x/ca0210-633_2.jpg",
+            "image_url": "https://assets.levelshoes.com/x/ca0210-633_2.jpg",
+            "source_domain": "assets.levelshoes.com",
+            "snippet": null,
+            "provider_metadata": {
+                "provider": "tavily",
+                "image_description": null
+            }
+        },
+        {
+            "title": "Acne Studios - Skinny Fringe Wool Scarf in Oatmeal Melange - Stoy",
+            "page_url": "https://stoy.com/en-us/products/acne-studios-canada-nr-new-scarf-in-oatmeal-melange",
+            "image_url": "https://stoy.com/cdn/shop/files/acne-7323336282333-3.jpg?v=1760082314&width=2048",
+            "source_domain": "stoy.com",
+            "snippet": "The Acne Studios Oatmeal Melange scarf is displayed diagonally against a white background, featuring a textured knit fabric with fringe edges and two pink labels with black text.",
+            "provider_metadata": {
+                "provider": "tavily",
+                "image_description": "The Acne Studios Oatmeal Melange scarf is displayed diagonally against a white background, featuring a textured knit fabric with fringe edges and two pink labels with black text."
+            }
+        }
+    ]
+}
