@@ -433,3 +433,21 @@ Changes:
 - `vendor/bin/phpunit --testsuite Unit,Feature,E2E`: 159 tests, 4 skipped (live tests).
 - `composer validate --strict --no-check-publish --no-check-lock`: `composer.json` valid (the local, untracked `composer.lock` is out of date).
 
+### View label in the AI verification (branch `m-ad-view-label`)
+
+Gescat needs several views per article (front, back, side, worn...) and an alert for the missing ones. First step: the AI verification that already runs on each candidate also says which view the image shows. No search change.
+
+- `ImageViews` (new): the default view codes, `required()` to clean a stored `required_views` list, `vocabulary()` (the request's views or the default list, plus `other`) and `label()` (an answer outside the list becomes `other`).
+- `StoreProductImageDiscoveryRequest`: `required_views`, a list of `{view, quantity, description}` with at most 12 entries; a malformed list is a 422. `ProductImageDiscoveryRequestController::store()` keeps the validated list in `raw_payload.required_views`, also when the client sends its own `raw_payload`.
+- `ProductImageAiVerifier::verify()` takes the request's views. Only when an image is attached, the agent gets the codes (two more schema fields, one more instruction, an `image_view` block in the prompt). `required_views` is removed from the `product_identity` sent to the AI at every depth.
+- `AiCandidateVerificationData`: `image_attached` on every verification; `view` and `view_confidence` (0-100) only on a completed verification with the image attached.
+- `VerifyCandidateImageJob` passes the views; `SearchProductImageJob` writes what it read to `context.search.required_views`.
+- Not changed: search, escalation, scoring, statuses, callbacks. `quantity` is stored and echoed, not used. Without an attached image, a request without `required_views` sends the AI the same prompt, instructions and schema as before (compared byte by byte with `main`).
+
+Not measured: fakes cannot show whether the extra instruction moves the verdict of a real model, nor how good the labels are on real photos. Both need AI calls with the image attached.
+
+Tests: `ImageViewsTest`, six more cases in `ProductImageAiVerifierTest`, `required_views` cases in `RequestsApiTest` (stored list, client `raw_payload`, a code with a trailing line break, sixteen malformed shapes), `ImageViewLabelTest` (search echo, labels of a run, default codes, same status and scores with and without the label, a request stored as the API stores it and ingested by id).
+
+### Verified Gates
+
+- `vendor/bin/phpunit --testsuite Unit,Feature,E2E`: 194 tests, 4 skipped (live tests).

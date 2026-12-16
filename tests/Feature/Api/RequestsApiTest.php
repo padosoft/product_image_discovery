@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use Illuminate\Support\Facades\Bus;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Api\Fixtures\FakeIngestJob;
 use Tests\Feature\Api\Fixtures\FakeProductImageDiscoveryCandidate;
 use Tests\Feature\Api\Fixtures\FakeProductImageDiscoveryRequest;
@@ -76,6 +77,120 @@ final class RequestsApiTest extends ApiTestCase
 
         $this->assertSame('8050000000012', $record->ean);
         $this->assertSame('80 50000 000012', $record->raw_payload['barcode'] ?? null);
+    }
+
+    public function test_ingest_stores_the_required_views(): void
+    {
+        Bus::fake();
+        $this->authenticate(['write']);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload([
+            'required_views' => [
+                ['view' => 'front', 'quantity' => 1],
+                ['view' => 'back', 'quantity' => 0, 'description' => 'the back of the jacket', 'unknown' => 'dropped'],
+            ],
+        ]))->assertCreated();
+
+        $rawPayload = FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload;
+
+        $this->assertSame([
+            ['view' => 'front', 'quantity' => 1, 'description' => null],
+            ['view' => 'back', 'quantity' => 0, 'description' => 'the back of the jacket'],
+        ], $rawPayload['required_views']);
+        $this->assertSame('Pado', $rawPayload['brand']);
+    }
+
+    public function test_ingest_never_stores_a_view_code_with_surrounding_whitespace(): void
+    {
+        Bus::fake();
+        $this->authenticate(['write']);
+
+        // The framework trims request strings before validation; where it does not, the pattern refuses the code.
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload([
+            'required_views' => [['view' => "side\n", 'quantity' => 1]],
+        ]))->assertCreated();
+
+        $this->assertSame(
+            [['view' => 'side', 'quantity' => 1, 'description' => null]],
+            FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload['required_views'],
+        );
+    }
+
+    public function test_ingest_keeps_the_required_views_next_to_a_raw_payload_of_the_client(): void
+    {
+        Bus::fake();
+        $this->authenticate(['write']);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload([
+            'raw_payload' => ['erp' => 'row 12', 'required_views' => [['view' => 'never validated']]],
+            'required_views' => [['view' => 'worn', 'quantity' => 2]],
+        ]))->assertCreated();
+
+        $this->assertSame([
+            'erp' => 'row 12',
+            'required_views' => [['view' => 'worn', 'quantity' => 2, 'description' => null]],
+        ], FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload);
+    }
+
+    public function test_ingest_without_required_views_stores_the_payload_as_before(): void
+    {
+        Bus::fake();
+        $this->authenticate(['write']);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload())->assertCreated();
+        $this->assertSame($this->requestPayload(), FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload);
+
+        // An empty list, a null, and a list sent only inside raw_payload all mean "no views".
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload(['required_views' => []]))->assertOk();
+        $this->assertArrayNotHasKey('required_views', FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload(['required_views' => null]))->assertOk();
+        $this->assertArrayNotHasKey('required_views', FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload([
+            'raw_payload' => ['erp' => 'row 12', 'required_views' => [['view' => 'front', 'quantity' => 1]]],
+        ]))->assertOk();
+        $this->assertSame(['erp' => 'row 12'], FakeProductImageDiscoveryRequest::query()->firstOrFail()->raw_payload);
+    }
+
+    #[DataProvider('malformedRequiredViews')]
+    public function test_ingest_rejects_malformed_required_views(mixed $requiredViews, string $invalidField): void
+    {
+        Bus::fake();
+        $this->authenticate(['write']);
+
+        $this->postJson('/api/product-image-discovery/requests', $this->requestPayload(['required_views' => $requiredViews]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([$invalidField]);
+
+        $this->assertSame(0, FakeProductImageDiscoveryRequest::query()->count());
+    }
+
+    /**
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public static function malformedRequiredViews(): array
+    {
+        $view = static fn (array $overrides = []): array => $overrides + ['view' => 'front', 'quantity' => 1];
+
+        return [
+            'not a list' => ['front', 'required_views'],
+            'a map instead of a list' => [['front' => 1], 'required_views'],
+            'more than twelve views' => [array_map(static fn (int $n): array => ['view' => 'view_' . $n, 'quantity' => 1], range(1, 13)), 'required_views'],
+            'an entry that is not an object' => [['front'], 'required_views.0'],
+            'no view' => [[['quantity' => 1]], 'required_views.0.view'],
+            'an uppercase code' => [[$view(['view' => 'Front'])], 'required_views.0.view'],
+            'a code with a space' => [[$view(['view' => 'front view'])], 'required_views.0.view'],
+            'a code longer than 32 characters' => [[$view(['view' => str_repeat('a', 33)])], 'required_views.0.view'],
+            'the reserved code' => [[$view(['view' => 'other'])], 'required_views.0.view'],
+            'the same code twice' => [[$view(), $view()], 'required_views.1.view'],
+            'no quantity' => [[['view' => 'front']], 'required_views.0.quantity'],
+            'a negative quantity' => [[$view(['quantity' => -1])], 'required_views.0.quantity'],
+            'a quantity above ten' => [[$view(['quantity' => 11])], 'required_views.0.quantity'],
+            'a quantity that is not a number' => [[$view(['quantity' => 'two'])], 'required_views.0.quantity'],
+            'a description longer than 120 characters' => [[$view(['description' => str_repeat('x', 121)])], 'required_views.0.description'],
+            'a description that is not text' => [[$view(['description' => ['front']])], 'required_views.0.description'],
+        ];
     }
 
     public function test_search_and_show_return_expected_data_with_read_ability(): void

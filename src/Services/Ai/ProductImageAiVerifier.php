@@ -10,6 +10,7 @@ use Padosoft\ProductImageDiscovery\Ai\Agents\ProductImageCandidateVerifierAgent;
 use Padosoft\ProductImageDiscovery\DTO\AiCandidateVerificationData;
 use Padosoft\ProductImageDiscovery\DTO\CandidateImageData;
 use Padosoft\ProductImageDiscovery\DTO\ProductIdentityData;
+use Padosoft\ProductImageDiscovery\Services\Support\ImageViews;
 use Throwable;
 
 final class ProductImageAiVerifier
@@ -30,8 +31,9 @@ final class ProductImageAiVerifier
     /**
      * @param ProductIdentityData|array<string, mixed> $identity
      * @param CandidateImageData|array<string, mixed> $candidate
+     * @param array<int, mixed> $requiredViews The request's `required_views`; the default views when empty.
      */
-    public function verify(ProductIdentityData|array $identity, CandidateImageData|array $candidate): AiCandidateVerificationData
+    public function verify(ProductIdentityData|array $identity, CandidateImageData|array $candidate, array $requiredViews = []): AiCandidateVerificationData
     {
         if (! $this->isEnabled()) {
             return AiCandidateVerificationData::skipped('AI verification is disabled.');
@@ -46,30 +48,38 @@ final class ProductImageAiVerifier
 
         $identity = is_array($identity) ? ProductIdentityData::fromArray($identity) : $identity;
         $candidate = is_array($candidate) ? CandidateImageData::fromArray($candidate) : $candidate;
+        $attachments = $this->attachments($candidate);
+        $imageAttached = $attachments !== [];
+        // A view can only be read from the image itself: without the attachment no label is asked.
+        $views = $imageAttached ? ImageViews::vocabulary(ImageViews::required($requiredViews)) : [];
 
         try {
-            $response = (new ProductImageCandidateVerifierAgent())->prompt(
-                prompt: $this->buildPrompt($identity, $candidate),
-                attachments: $this->attachments($candidate),
+            $response = (new ProductImageCandidateVerifierAgent(array_map('strval', array_keys($views))))->prompt(
+                prompt: $this->buildPrompt($identity, $candidate, $views),
+                attachments: $attachments,
                 provider: $this->lab($providerName),
                 model: $model,
                 timeout: (int) $this->config('timeout', 45),
             );
 
-            return AiCandidateVerificationData::fromPayload($response->toArray(), $providerName, $model);
+            return AiCandidateVerificationData::fromPayload($response->toArray(), $providerName, $model, $imageAttached, $views);
         } catch (Throwable $exception) {
             if ((bool) $this->config('fail_silently', true)) {
-                return AiCandidateVerificationData::failed($exception->getMessage(), $providerName, $model);
+                return AiCandidateVerificationData::failed($exception->getMessage(), $providerName, $model, $imageAttached);
             }
 
             throw $exception;
         }
     }
 
-    private function buildPrompt(ProductIdentityData $identity, CandidateImageData $candidate): string
+    /**
+     * @param array<string, string> $views
+     */
+    private function buildPrompt(ProductIdentityData $identity, CandidateImageData $candidate, array $views = []): string
     {
         $payload = [
-            'product_identity' => $identity->toArray(),
+            // The views reach the AI as image_view.codes only: how many are still missing must not steer the label.
+            'product_identity' => $this->withoutRequiredViews($identity->toArray()),
             'candidate_image' => $candidate->toArray(),
             'decision_policy' => [
                 'wrong_product_is_worse_than_no_image' => true,
@@ -86,8 +96,29 @@ final class ProductImageAiVerifier
             ],
         ];
 
+        if ($views !== []) {
+            // After the verdict, and only a label: see the agent instructions.
+            $payload['image_view'] = [
+                'label_only_never_changes_the_verdict' => true,
+                'codes' => $views,
+            ];
+        }
+
         return "Verify this candidate product image. Return the structured schema only.\n\n"
             . json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * The stored payload repeats `required_views` in its pipeline context (ingest identity, search echo).
+     *
+     * @param array<array-key, mixed> $data
+     * @return array<array-key, mixed>
+     */
+    private function withoutRequiredViews(array $data): array
+    {
+        unset($data['required_views']);
+
+        return array_map(fn (mixed $value): mixed => is_array($value) ? $this->withoutRequiredViews($value) : $value, $data);
     }
 
     /**
