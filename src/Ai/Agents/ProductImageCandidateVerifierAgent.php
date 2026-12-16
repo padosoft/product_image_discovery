@@ -14,9 +14,17 @@ final class ProductImageCandidateVerifierAgent implements Agent, HasStructuredOu
 {
     use Promptable;
 
+    /**
+     * @param list<string> $viewCodes The view codes to label the attached image with; empty when
+     *                                no image is attached, and the schema then has no view fields.
+     */
+    public function __construct(private readonly array $viewCodes = [])
+    {
+    }
+
     public function instructions(): Stringable|string
     {
-        return <<<'PROMPT'
+        $instructions = <<<'PROMPT'
 You verify whether a candidate image is safe to use for a product-color variant.
 Be conservative: a wrong image is worse than no image.
 Use only the provided product identity, candidate metadata, source data, and optional image attachment.
@@ -28,11 +36,21 @@ If the attached image shows an unrelated item, such as white shoes for a camel H
 In notes, include the observed visible product type and observed visible color.
 Return low confidence when the candidate may be a different model, brand, color, gender, category, bundle, placeholder, lifestyle-only image, or unrelated product.
 PROMPT;
+
+        if ($this->viewCodes === []) {
+            return $instructions;
+        }
+
+        // Last, and apart from the verdict: the label describes the image, it does not judge it.
+        return $instructions . "\n" . <<<'PROMPT'
+After the verdict, label how the attached image shows the product: set view to exactly one code of image_view.codes, following the meaning given for each code, and view_confidence to how sure you are of that code. Use other when no code fits.
+The view is only a label: it must not change match, variant_safe, confidence or any other field.
+PROMPT;
     }
 
     public function schema(JsonSchema $schema): array
     {
-        return [
+        $fields = [
             'match' => $schema->boolean()->required(),
             'variant_safe' => $schema->boolean()->required(),
             'confidence' => $schema->integer()->min(0)->max(100)->required(),
@@ -43,6 +61,15 @@ PROMPT;
             'image_quality_ok' => $schema->boolean()->required(),
             'rejection_reason' => $schema->string()->required(),
             'notes' => $schema->string()->required(),
+        ];
+
+        if ($this->viewCodes === []) {
+            return $fields;
+        }
+
+        return $fields + [
+            'view' => $schema->string()->enum($this->viewCodes)->required(),
+            'view_confidence' => $schema->integer()->min(0)->max(100)->required(),
         ];
     }
 }

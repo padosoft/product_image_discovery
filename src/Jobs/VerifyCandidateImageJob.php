@@ -94,6 +94,7 @@ final class VerifyCandidateImageJob implements ShouldQueue
                     'raw_payload' => $request['raw_payload'] ?? $request,
                 ])),
                 CandidateImageData::fromArray($candidate),
+                is_array($request['raw_payload']['required_views'] ?? null) ? $request['raw_payload']['required_views'] : [],
             );
             $aiAnalysis['verification'] = $aiVerification->toArray();
 

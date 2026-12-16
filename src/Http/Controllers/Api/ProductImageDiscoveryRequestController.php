@@ -13,6 +13,7 @@ use Padosoft\ProductImageDiscovery\Http\Requests\SearchProductImageDiscoveryRequ
 use Padosoft\ProductImageDiscovery\Http\Requests\StoreProductImageDiscoveryRequest;
 use Padosoft\ProductImageDiscovery\Http\Resources\ProductImageDiscoveryRequestResource;
 use Padosoft\ProductImageDiscovery\Http\Resources\ProductImageDiscoveryRequestSummaryResource;
+use Padosoft\ProductImageDiscovery\Services\Support\ImageViews;
 
 final class ProductImageDiscoveryRequestController extends Controller
 {
@@ -22,6 +23,15 @@ final class ProductImageDiscoveryRequestController extends Controller
     {
         $attributes = $request->validated();
         $rawPayload = $request->input('raw_payload', $request->all());
+
+        if (is_array($rawPayload)) {
+            // The validated top-level field is the only source, also when the client sends its own raw_payload.
+            unset($rawPayload['required_views']);
+
+            if (($requiredViews = ImageViews::required($attributes['required_views'] ?? null)) !== []) {
+                $rawPayload['required_views'] = $requiredViews;
+            }
+        }
         $persistableAttributes = array_intersect_key($attributes, array_flip([
             'client_id',
             'erp_model_id',

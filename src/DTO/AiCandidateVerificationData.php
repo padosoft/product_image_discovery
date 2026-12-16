@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Padosoft\ProductImageDiscovery\DTO;
 
+use Padosoft\ProductImageDiscovery\Services\Support\ImageViews;
+
 final readonly class AiCandidateVerificationData
 {
     public function __construct(
@@ -23,6 +25,9 @@ final readonly class AiCandidateVerificationData
         public ?string $model = null,
         public ?string $status = null,
         public ?string $error = null,
+        public bool $imageAttached = false,
+        public ?string $view = null,
+        public ?int $viewConfidence = null,
     ) {
     }
 
@@ -50,9 +55,14 @@ final readonly class AiCandidateVerificationData
 
     /**
      * @param array<string, mixed> $payload
+     * @param array<string, string> $views The view codes the AI was asked to choose from; empty
+     *                                     when no image was attached, and no view is then kept.
      */
-    public static function fromPayload(array $payload, ?string $provider = null, ?string $model = null): self
+    public static function fromPayload(array $payload, ?string $provider = null, ?string $model = null, bool $imageAttached = false, array $views = []): self
     {
+        $answer = is_string($payload['view'] ?? null) ? strtolower(trim($payload['view'])) : null;
+        $view = $imageAttached && $views !== [] ? ImageViews::label($answer, $views) : null;
+
         return new self(
             enabled: true,
             available: true,
@@ -69,10 +79,18 @@ final readonly class AiCandidateVerificationData
             provider: $provider,
             model: $model,
             status: 'completed',
+            imageAttached: $imageAttached,
+            view: $view,
+            viewConfidence: match (true) {
+                $view === null => null,
+                // An answer outside the list became `other`: its confidence was about something else.
+                $view !== $answer => 0,
+                default => max(0, min(100, (int) ($payload['view_confidence'] ?? 0))),
+            },
         );
     }
 
-    public static function failed(string $error, ?string $provider = null, ?string $model = null): self
+    public static function failed(string $error, ?string $provider = null, ?string $model = null, bool $imageAttached = false): self
     {
         return new self(
             enabled: true,
@@ -91,6 +109,7 @@ final readonly class AiCandidateVerificationData
             model: $model,
             status: 'failed',
             error: $error,
+            imageAttached: $imageAttached,
         );
     }
 
@@ -116,6 +135,9 @@ final readonly class AiCandidateVerificationData
             'model' => $this->model,
             'status' => $this->status,
             'error' => $this->error,
+            'image_attached' => $this->imageAttached,
+            'view' => $this->view,
+            'view_confidence' => $this->viewConfidence,
         ], static fn (mixed $value): bool => $value !== null);
     }
 

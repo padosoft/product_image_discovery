@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Padosoft\ProductImageDiscovery\Http\Requests;
 
+use Padosoft\ProductImageDiscovery\Services\Support\ImageViews;
+
 final class StoreProductImageDiscoveryRequest extends ProductImageDiscoveryFormRequest
 {
     public function rules(): array
@@ -37,6 +39,12 @@ final class StoreProductImageDiscoveryRequest extends ProductImageDiscoveryFormR
             'metadata' => ['nullable', 'array'],
             'attributes' => ['nullable', 'array'],
             'raw_payload' => ['nullable', 'array'],
+            // The views the client wants for the article; `quantity` is how many are still missing.
+            'required_views' => ['nullable', 'list', 'max:' . ImageViews::MAX_VIEWS],
+            'required_views.*' => ['required', 'array'],
+            'required_views.*.view' => ['required', 'string', 'regex:' . ImageViews::CODE_PATTERN, 'distinct:strict', 'not_in:' . ImageViews::OTHER],
+            'required_views.*.quantity' => ['required', 'integer', 'min:0', 'max:' . ImageViews::MAX_QUANTITY],
+            'required_views.*.description' => ['nullable', 'string', 'max:' . ImageViews::MAX_DESCRIPTION_LENGTH],
         ];
     }
 

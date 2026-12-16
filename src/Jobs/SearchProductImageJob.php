@@ -23,6 +23,7 @@ use Padosoft\LaravelAiSearchProviders\Data\SearchResult;
 use Padosoft\LaravelAiSearchProviders\Data\SearchResultCollection;
 use Padosoft\LaravelAiSearchProviders\SearchProviderManager;
 use Padosoft\ProductImageDiscovery\Services\Logging\ProductImageEventLogger;
+use Padosoft\ProductImageDiscovery\Services\Support\ImageViews;
 use Padosoft\ProductImageDiscovery\Services\Support\SearchEscalation;
 use Padosoft\ProductImageDiscovery\Services\Support\TextNormalizer;
 
@@ -215,6 +216,8 @@ final class SearchProductImageJob implements ShouldQueue
                 'run' => $searchRun,
                 'step' => $step,
                 'families_tried' => SearchEscalation::familiesTried($executions),
+                // What this version understood of the request's views: the labels use these codes.
+                'required_views' => ImageViews::required($request['raw_payload']['required_views'] ?? null),
                 'completed_at' => gmdate('c'),
                 'queries' => array_map(static fn (SearchQueryData $query): array => $query->toArray(), $searchQueries),
                 'execution' => $execution->toArray(),

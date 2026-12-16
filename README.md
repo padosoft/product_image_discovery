@@ -1258,6 +1258,47 @@ By default, remote image attachments are disabled and the verifier sends product
 
 Regolo is the package default because it gives Laravel applications an Italian/EU sovereign AI path through the same `laravel/ai` API. If you switch to Anthropic, OpenAI or OpenRouter, set model names supported by that provider.
 
+### Image views
+
+When the image is attached to the AI call (`PRODUCT_IMAGE_DISCOVERY_AI_ATTACH_REMOTE_IMAGE=true`), the same call also labels the view the image shows. No extra AI call is made. The label is stored on the candidate and returned by `GET /requests/{id}/candidates`:
+
+```json
+"ai_analysis": {
+  "verification": {
+    "status": "completed",
+    "match": true,
+    "confidence": 92,
+    "image_attached": true,
+    "view": "back",
+    "view_confidence": 91
+  }
+}
+```
+
+- `image_attached` is on every verification and says whether the image was sent with the call.
+- `view` and `view_confidence` (0-100) exist only when the verification completed and the image was attached. Without the image there is no label: the keys are absent, not null.
+- The scorer does not read the label: it changes no score and no status.
+
+A request can send its own views in `required_views`, a top-level field of `POST /requests`:
+
+```json
+"required_views": [
+  { "view": "front", "quantity": 1 },
+  { "view": "back", "quantity": 0, "description": "the back of the jacket" },
+  { "view": "worn", "quantity": 1 }
+]
+```
+
+- Send every view of the article, also the ones already covered: `quantity` is how many images of that view are still missing, and 0 is allowed. The AI chooses among the codes sent, so a view left out would be labelled `other`.
+- `view`: lowercase letters, digits and underscores, 1 to 32 characters, unique in the list. `other` is reserved.
+- `quantity`: 0 to 10. `description`: optional, up to 120 characters, tells the AI what the code means.
+- At most 12 views. A malformed list is answered with 422.
+- The label is one of the codes sent, or `other`. An answer outside the list is stored as `other` with `view_confidence` 0.
+- Without `required_views` the codes are `front`, `back`, `side`, `three_quarter`, `top`, `bottom`, `detail`, `worn`, `packaging` and `other`. `worn` is the product on a person or a mannequin at any angle; the angle codes are for the product alone.
+- The search job writes the list it read to `raw_payload.context.search.required_views` (an empty list when none was sent).
+
+`quantity` is stored and echoed, not used yet: the search does not stop or go on by the views found.
+
 ## Testing
 
 Install PHP dependencies:
